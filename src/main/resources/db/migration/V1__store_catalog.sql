@@ -33,9 +33,20 @@ CREATE TABLE retailers (
     CONSTRAINT ck_retailers_status CHECK (status IN ('ACTIVE', 'INACTIVE'))
 );
 
+CREATE TABLE retail_operators (
+    id UUID PRIMARY KEY,
+    legal_name VARCHAR(220) NOT NULL,
+    website TEXT,
+    status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT ck_retail_operators_status CHECK (status IN ('ACTIVE', 'INACTIVE'))
+);
+
 CREATE TABLE stores (
     id UUID PRIMARY KEY,
     retailer_id UUID NOT NULL REFERENCES retailers(id),
+    operator_id UUID REFERENCES retail_operators(id),
     source_id UUID NOT NULL REFERENCES catalog_sources(id),
     source_ref VARCHAR(200) NOT NULL,
     operator_name VARCHAR(200),
@@ -88,6 +99,7 @@ FOR EACH ROW EXECUTE FUNCTION teresia_store_sync_location();
 
 CREATE INDEX idx_stores_location_gist ON stores USING GIST (location);
 CREATE INDEX idx_stores_retailer_status ON stores (retailer_id, status);
+CREATE INDEX idx_stores_operator ON stores (operator_id);
 CREATE INDEX idx_stores_municipality ON stores (municipality);
 CREATE INDEX idx_stores_postal_code ON stores (postal_code);
 CREATE INDEX idx_stores_status ON stores (status);
