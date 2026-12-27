@@ -59,16 +59,16 @@ public class StoreResource {
         return repository.findById(id)
                 .map(store -> Response.ok(store).build())
                 .orElseGet(() -> Response.status(Response.Status.NOT_FOUND)
-                        .entity(new ApiError("STORE_NOT_FOUND", "Store not found"))
+                        .entity(new ApiError("STORE_NOT_FOUND", "Store not found", UUID.randomUUID()))
                         .build());
     }
 
     private Response badRequest(String code, String message) {
         return Response.status(Response.Status.BAD_REQUEST)
-                .entity(new ApiError(code, message))
+                .entity(new ApiError(code, message, UUID.randomUUID()))
                 .build();
     }
 
     public record NearbyStoresResponse(List<StoreSummary> items) {}
-    public record ApiError(String code, String message) {}
+    public record ApiError(String code, String message, UUID requestId) {}
 }
