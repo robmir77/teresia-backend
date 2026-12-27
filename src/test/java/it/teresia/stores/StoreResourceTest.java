@@ -115,6 +115,26 @@ class StoreResourceTest {
     }
 
     @Test
+    void nearbyExcludesStoresFromUnapprovedSources() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "UPDATE catalog_sources SET rights_status = 'REJECTED' WHERE id = ?")) {
+            statement.setObject(1, sourceId);
+            statement.executeUpdate();
+        }
+
+        given()
+                .queryParam("lat", 45.4642)
+                .queryParam("lon", 9.1900)
+                .queryParam("radiusKm", 2)
+                .when()
+                .get("/api/v1/stores/nearby")
+                .then()
+                .statusCode(200)
+                .body("items", hasSize(0));
+    }
+
+    @Test
     void invalidCoordinatesAreRejected() {
         given()
                 .queryParam("lat", 120)
