@@ -115,6 +115,38 @@ class StoreResourceTest {
     }
 
     @Test
+    void nearbyAndDetailUseAuthorizedRetailerLogoWhenStoreImageIsMissing() throws Exception {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement("""
+                     UPDATE retailers
+                     SET logo_url = 'https://cdn.example.test/retailer-logo.png',
+                         logo_rights_reference = 'test-license',
+                         logo_rights_status = 'VERIFIED'
+                     WHERE id = ?
+                     """)) {
+            statement.setObject(1, retailerId);
+            statement.executeUpdate();
+        }
+
+        given()
+                .queryParam("lat", 45.4642)
+                .queryParam("lon", 9.1900)
+                .queryParam("radiusKm", 2)
+                .when()
+                .get("/api/v1/stores/nearby")
+                .then()
+                .statusCode(200)
+                .body("items[0].imageUrl", equalTo("https://cdn.example.test/retailer-logo.png"));
+
+        given()
+                .when()
+                .get("/api/v1/stores/{id}", storeId)
+                .then()
+                .statusCode(200)
+                .body("store.imageUrl", equalTo("https://cdn.example.test/retailer-logo.png"));
+    }
+
+    @Test
     void nearbyExcludesStoresFromUnapprovedSources() throws Exception {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(
