@@ -120,7 +120,7 @@ public class StoreCatalogRepository {
                 rs.getDouble("longitude"),
                 verifiedAt == null ? null : verifiedAt.toInstant(),
                 nullableAccuracy,
-                distanceMeters == null ? null : Math.floor(distanceMeters + 0.5),
+                distanceMeters == null ? null : Math.round(distanceMeters),
                 distanceMeters == null ? null : "straight_line",
                 imageUrl);
     }
