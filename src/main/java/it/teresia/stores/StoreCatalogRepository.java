@@ -22,7 +22,7 @@ public class StoreCatalogRepository {
     public List<StoreSummary> findNearby(double latitude, double longitude, double radiusKm,
                                          int limit, List<String> retailerKeys) {
         StringBuilder sql = new StringBuilder("""
-                SELECT s.id, s.retailer_id, r.name AS retailer_name, s.operator_name, s.name,
+                SELECT s.id, s.retailer_id, r.name AS retailer_name, COALESCE(ro.legal_name, s.operator_name) AS operator_name, s.name,
                        s.address_line, s.municipality, s.postal_code, s.province, s.region,
                        s.country_code, s.latitude, s.longitude, s.location_verified_at,
                        s.coordinate_accuracy_meters, s.image_url,
@@ -30,6 +30,7 @@ public class StoreCatalogRepository {
                            ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) AS distance_meters
                 FROM stores s
                 JOIN retailers r ON r.id = s.retailer_id
+                LEFT JOIN retail_operators ro ON ro.id = s.operator_id AND ro.status = 'ACTIVE'
                 JOIN catalog_sources cs ON cs.id = s.source_id
                 WHERE s.status = 'ACTIVE'
                   AND r.status = 'ACTIVE'
