@@ -94,7 +94,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER trg_stores_sync_location
-BEFORE INSERT OR UPDATE OF latitude, longitude ON stores
+BEFORE INSERT OR UPDATE ON stores
 FOR EACH ROW EXECUTE FUNCTION teresia_store_sync_location();
 
 CREATE INDEX idx_stores_location_gist ON stores USING GIST (location);
