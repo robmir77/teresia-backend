@@ -25,7 +25,7 @@ public class StoreCatalogRepository {
                 SELECT s.id, s.retailer_id, r.name AS retailer_name, COALESCE(ro.legal_name, s.operator_name) AS operator_name, s.name,
                        s.address_line, s.municipality, s.postal_code, s.province, s.region,
                        s.country_code, s.latitude, s.longitude, s.location_verified_at,
-                       s.coordinate_accuracy_meters, s.image_url,
+                       s.coordinate_accuracy_meters, COALESCE(s.image_url, r.logo_url) AS image_url,
                        ST_Distance(s.location,
                            ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) AS distance_meters
                 FROM stores s
@@ -74,12 +74,15 @@ public class StoreCatalogRepository {
 
     public Optional<StoreDetail> findById(UUID storeId) {
         String sql = """
-                SELECT s.id, s.retailer_id, r.name AS retailer_name, s.operator_name, s.name,
+                SELECT s.id, s.retailer_id, r.name AS retailer_name,
+                       COALESCE(ro.legal_name, s.operator_name) AS operator_name, s.name,
                        s.address_line, s.municipality, s.postal_code, s.province, s.region,
                        s.country_code, s.latitude, s.longitude, s.location_verified_at,
-                       s.coordinate_accuracy_meters, s.image_url, s.phone, s.website
+                       s.coordinate_accuracy_meters, COALESCE(s.image_url, r.logo_url) AS image_url,
+                       s.phone, s.website
                 FROM stores s
                 JOIN retailers r ON r.id = s.retailer_id
+                LEFT JOIN retail_operators ro ON ro.id = s.operator_id AND ro.status = 'ACTIVE'
                 JOIN catalog_sources cs ON cs.id = s.source_id
                 WHERE s.id = ? AND s.status = 'ACTIVE' AND r.status = 'ACTIVE'
                   AND cs.enabled = TRUE AND cs.rights_status = 'APPROVED'
