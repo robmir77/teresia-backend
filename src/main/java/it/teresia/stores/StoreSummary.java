@@ -19,7 +19,7 @@ public record StoreSummary(
         double longitude,
         Instant locationVerifiedAt,
         Double coordinateAccuracyMeters,
-        Double distanceMeters,
+        Long distanceMeters,
         String distanceType,
         String imageUrl) {
 }
