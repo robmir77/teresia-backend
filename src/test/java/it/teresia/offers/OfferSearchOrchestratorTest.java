@@ -84,10 +84,27 @@ class OfferSearchOrchestratorTest {
         OfferSourceAdapter adapter = adapter("source-a", true, true,
                 request -> result("source-a", false));
 
-        var outcome = new OfferSearchOrchestrator(List.of(adapter), true).search(request());
+        var outcome = new OfferSearchOrchestrator(List.of(adapter), true, (source, request) -> true).search(request());
 
         assertEquals(OfferSearchOrchestrator.SearchStatus.PARTIAL, outcome.status());
         assertEquals(OfferSearchOrchestrator.SourceState.PARTIAL, outcome.sourceStatuses().get(0).state());
+    }
+
+
+    @Test
+    void rightsRegistryDenialPreventsAdapterInvocation() {
+        AtomicInteger calls = new AtomicInteger();
+        OfferSourceAdapter adapter = adapter("source-a", true, true, request -> {
+            calls.incrementAndGet();
+            return result("source-a", true);
+        });
+
+        var outcome = new OfferSearchOrchestrator(List.of(adapter), true,
+                (source, request) -> false).search(request());
+
+        assertEquals(OfferSearchOrchestrator.SearchStatus.UNAVAILABLE, outcome.status());
+        assertEquals(0, calls.get());
+        assertEquals(OfferSearchOrchestrator.SourceState.NOT_AUTHORIZED, outcome.sourceStatuses().get(0).state());
     }
 
     private static OfferSourceAdapter.SearchRequest request() {
