@@ -36,6 +36,8 @@ public class LidlOfferSourceAdapter implements OfferSourceAdapter {
     private final HttpClient httpClient;
     private final LidlSearchParser parser;
     private final Clock clock;
+    private static final Object RATE_LIMIT_LOCK = new Object();
+    private static long nextAllowedRequestNanos;
 
     @Inject
     public LidlOfferSourceAdapter(ObjectMapper mapper) {
@@ -80,6 +82,7 @@ public class LidlOfferSourceAdapter implements OfferSourceAdapter {
                 + "&fetchsize=" + fetchSize
                 + "&offset=0&locale=it_IT&assortment=IT&version=2.1.0";
         try {
+            awaitRateLimit();
             HttpRequest httpRequest = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(12))
                     .header("Accept", ACCEPT)
@@ -93,8 +96,7 @@ public class LidlOfferSourceAdapter implements OfferSourceAdapter {
             List<Offer> offers = catalog.listings().stream().map(item -> new Offer(
                     item.productId(), "lidl", null, item.title(), null, item.ean(),
                     item.price(), "EUR", null, null, null, null,
-                    null, null, false,
-                    item.oldPrice() == null ? null : "Prezzo precedente: " + item.oldPrice().toPlainString() + " EUR",
+                    null, null, false, null,
                     item.productUrl() == null ? url : item.productUrl())).toList();
             return new SearchResult(SOURCE_ID, "Lidl Italia", clock.instant(), catalog.complete(), offers);
         } catch (InterruptedException interrupted) {
@@ -102,6 +104,19 @@ public class LidlOfferSourceAdapter implements OfferSourceAdapter {
             throw new IllegalStateException("Lidl request interrupted", interrupted);
         } catch (IOException exception) {
             throw new IllegalStateException("Lidl request failed", exception);
+        }
+    }
+
+    private static void awaitRateLimit() throws InterruptedException {
+        synchronized (RATE_LIMIT_LOCK) {
+            long now = System.nanoTime();
+            long waitNanos = nextAllowedRequestNanos - now;
+            if (waitNanos > 0) {
+                long millis = waitNanos / 1_000_000L;
+                int nanos = (int) (waitNanos % 1_000_000L);
+                RATE_LIMIT_LOCK.wait(millis, nanos);
+            }
+            nextAllowedRequestNanos = System.nanoTime() + Duration.ofSeconds(1).toNanos();
         }
     }
 
