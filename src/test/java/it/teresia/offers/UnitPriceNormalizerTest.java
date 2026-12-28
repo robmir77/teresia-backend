@@ -9,21 +9,21 @@ import static org.junit.jupiter.api.Assertions.*;
 class UnitPriceNormalizerTest {
     @Test
     void calculatesReferencePriceFromPackagePriceForWeightAndLiquid() {
-        var 500g = UnitPriceNormalizer.fromPackage(
+        var pack500g = UnitPriceNormalizer.fromPackage(
                 new BigDecimal("2.00"), new BigDecimal("500"), "g", "EUR").orElseThrow();
-        var 750g = UnitPriceNormalizer.fromPackage(
+        var pack750g = UnitPriceNormalizer.fromPackage(
                 new BigDecimal("2.70"), new BigDecimal("750"), "g", "EUR").orElseThrow();
-        var 750ml = UnitPriceNormalizer.fromPackage(
+        var pack750ml = UnitPriceNormalizer.fromPackage(
                 new BigDecimal("1.50"), new BigDecimal("750"), "ml", "EUR").orElseThrow();
-        var 1l = UnitPriceNormalizer.fromPackage(
+        var oneLitre = UnitPriceNormalizer.fromPackage(
                 new BigDecimal("2.00"), BigDecimal.ONE, "l", "EUR").orElseThrow();
 
-        assertEquals(0, new BigDecimal("4.00").compareTo(500g.amountPerReferenceUnit()));
-        assertEquals(0, new BigDecimal("3.60").compareTo(750g.amountPerReferenceUnit()));
-        assertEquals(0, new BigDecimal("2.00").compareTo(750ml.amountPerReferenceUnit()));
-        assertEquals(0, 750ml.amountPerReferenceUnit().compareTo(1l.amountPerReferenceUnit()));
-        assertEquals("€/kg", 500g.displayUnit());
-        assertEquals("€/l", 750ml.displayUnit());
+        assertEquals(0, new BigDecimal("4.00").compareTo(pack500g.amountPerReferenceUnit()));
+        assertEquals(0, new BigDecimal("3.60").compareTo(pack750g.amountPerReferenceUnit()));
+        assertEquals(0, new BigDecimal("2.00").compareTo(pack750ml.amountPerReferenceUnit()));
+        assertEquals(0, 750ml.amountPerReferenceUnit().compareTo(oneLitre.amountPerReferenceUnit()));
+        assertEquals("€/kg", pack500g.displayUnit());
+        assertEquals("€/l", pack750ml.displayUnit());
     }
 
     @Test
