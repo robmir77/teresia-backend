@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusTest
@@ -41,6 +42,35 @@ class SourceRightsAuthorizerTest {
             assertFalse(authorizer.isAuthorizedForPriceSearch(sourceKey, unfiltered));
             assertFalse(authorizer.isAuthorizedForPriceSearch(sourceKey, unknownRetailer));
             assertFalse(authorizer.isAuthorizedForPriceSearch("missing-source", selectedRetailer));
+        } finally {
+            cleanup(sourceId, retailerId);
+        }
+    }
+
+
+    @Test
+    void databaseRejectsApprovalWithoutUpstreamRightsAndEvidence() throws SQLException {
+        UUID sourceId = UUID.randomUUID();
+        UUID retailerId = UUID.randomUUID();
+        String sourceKey = "rights-invalid-" + sourceId.toString().substring(0, 8);
+        try {
+            insertSource(sourceId, sourceKey);
+            insertRetailer(retailerId);
+            assertThrows(SQLException.class, () -> {
+                try (Connection c = dataSource.getConnection();
+                     PreparedStatement s = c.prepareStatement("""
+                             INSERT INTO source_data_rights(
+                               source_id, retailer_id, data_category, authorization_status,
+                               permitted_operations, territory_codes, permitted_purposes,
+                               provider_rights_confirmed, upstream_rights_confirmed,
+                               evidence_reference, terms_version, reviewed_by, reviewed_at
+                             ) VALUES (?, ?, 'PRICE', 'APPROVED',
+                               ARRAY['FETCH','DISPLAY'], ARRAY['IT'], ARRAY['PRIVATE_TEST'],
+                               TRUE, FALSE, NULL, NULL, NULL, NULL)
+                             """)) {
+                    s.setObject(1, sourceId); s.setObject(2, retailerId); s.executeUpdate();
+                }
+            });
         } finally {
             cleanup(sourceId, retailerId);
         }
