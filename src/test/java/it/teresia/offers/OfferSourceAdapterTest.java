@@ -60,7 +60,7 @@ class OfferSourceAdapterTest {
                 false, null, null));
         assertThrows(IllegalArgumentException.class, () -> new OfferSourceAdapter.Offer(
                 "offer-1", "retailer-a", "store-1", "Latte", null, "12345",
-                new BigDecimal("1.49"), "EUR", null, null, null, null,
+                new BigDecimal("1.49"), "EUR", null, null, null, null, null, null,
                 false, null, null));
     }
 
