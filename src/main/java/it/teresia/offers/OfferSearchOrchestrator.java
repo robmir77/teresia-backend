@@ -32,8 +32,23 @@ public final class OfferSearchOrchestrator {
                         null, null, 0, "Fonte non configurata"));
                 continue;
             }
+            String adapterRetailerScope = adapter.authorizationRetailerKey();
+            if (adapterRetailerScope != null && !adapterRetailerScope.isBlank()
+                    && request.retailerKeys() != null && !request.retailerKeys().isEmpty()
+                    && !request.retailerKeys().contains(adapterRetailerScope)) {
+                sourceStatuses.add(new SourceStatus(sourceId, sourceId, SourceState.UNAVAILABLE,
+                        null, null, 0, "Fonte esclusa dal filtro insegna"));
+                continue;
+            }
+            OfferSourceAdapter.SearchRequest authorizationRequest = request;
+            if (adapterRetailerScope != null && !adapterRetailerScope.isBlank()
+                    && (request.retailerKeys() == null || request.retailerKeys().isEmpty())) {
+                authorizationRequest = new OfferSourceAdapter.SearchRequest(request.query(),
+                        request.latitude(), request.longitude(), request.radiusKm(),
+                        List.of(adapterRetailerScope), request.limit());
+            }
             if (!adapter.isAuthorizedForDownstreamUse()
-                    || !rightsChecker.isAuthorizedForPriceSearch(sourceId, request)) {
+                    || !rightsChecker.isAuthorizedForPriceSearch(sourceId, authorizationRequest)) {
                 sourceStatuses.add(new SourceStatus(sourceId, sourceId, SourceState.NOT_AUTHORIZED,
                         null, null, 0, "Diritti downstream non verificati"));
                 continue;
