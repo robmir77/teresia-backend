@@ -72,7 +72,7 @@ public class AzLabsStoreCatalogProbe {
 
     private static String safe(String value) {
         if (value == null) return "unknown";
-        return value.replaceAll("[\\r\\n\\t]", " ").replaceAll("[^\\p{L}\\p{N} _.-]", "")
-                .substring(0, Math.min(value.length(), 80));
+        String sanitized = value.replaceAll("[\\r\\n\\t]", " ").replaceAll("[^\\p{L}\\p{N} _.-]", "");
+        return sanitized.substring(0, Math.min(sanitized.length(), 80));
     }
 }
