@@ -34,7 +34,7 @@ class AldiProductSearchParserTest {
         assertEquals("0.79", item.previousPrice().toPlainString());
         assertEquals("000000000000531446", item.sku(), "The retailer SKU is retained only as a source identifier");
         assertTrue(item.eligibleForPhysicalPriceDisplay());
-        assertFalse(item.onlinePurchasable());
+        assertTrue(item.onlinePurchasable());
     }
 
     @Test
