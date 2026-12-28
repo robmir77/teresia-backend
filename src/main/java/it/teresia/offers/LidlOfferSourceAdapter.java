@@ -109,9 +109,9 @@ public class LidlOfferSourceAdapter implements OfferSourceAdapter {
 
     private static void awaitRateLimit() throws InterruptedException {
         synchronized (RATE_LIMIT_LOCK) {
-            long now = System.nanoTime();
-            long waitNanos = nextAllowedRequestNanos - now;
-            if (waitNanos > 0) {
+            long now;
+            while ((now = System.nanoTime()) < nextAllowedRequestNanos) {
+                long waitNanos = nextAllowedRequestNanos - now;
                 long millis = waitNanos / 1_000_000L;
                 int nanos = (int) (waitNanos % 1_000_000L);
                 RATE_LIMIT_LOCK.wait(millis, nanos);
