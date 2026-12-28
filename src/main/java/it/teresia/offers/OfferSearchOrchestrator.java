@@ -9,7 +9,6 @@ import java.util.List;
  * The deployment gate is checked before any adapter is inspected or invoked.
  */
 public final class OfferSearchOrchestrator {
-
     private final List<OfferSourceAdapter> adapters;
     private final boolean liveSourcesEnabled;
 
@@ -19,13 +18,10 @@ public final class OfferSearchOrchestrator {
     }
 
     public SearchOutcome search(OfferSourceAdapter.SearchRequest request) {
-        if (!liveSourcesEnabled) {
-            return SearchOutcome.unavailable();
-        }
+        if (!liveSourcesEnabled) return SearchOutcome.unavailable();
 
         List<OfferSourceAdapter.SearchResult> successful = new ArrayList<>();
         List<SourceStatus> sourceStatuses = new ArrayList<>();
-
         for (OfferSourceAdapter adapter : adapters) {
             String sourceId = safeSourceId(adapter);
             if (!adapter.isConfigured()) {
@@ -38,7 +34,6 @@ public final class OfferSearchOrchestrator {
                         null, null, 0, "Diritti downstream non verificati"));
                 continue;
             }
-
             long startedAt = System.nanoTime();
             try {
                 OfferSourceAdapter.SearchResult result = adapter.search(request);
@@ -49,7 +44,6 @@ public final class OfferSearchOrchestrator {
                             null, latencyMs, 0, "Risposta fonte non valida"));
                     continue;
                 }
-
                 successful.add(result);
                 SourceState state = result.complete() ? SourceState.SUCCESS : SourceState.PARTIAL;
                 sourceStatuses.add(new SourceStatus(sourceId,
@@ -62,12 +56,14 @@ public final class OfferSearchOrchestrator {
         }
 
         if (successful.isEmpty()) {
-            return new SearchOutcome(SearchStatus.UNAVAILABLE, null, List.of(), List.of(), sourceStatuses);
+            return new SearchOutcome(SearchStatus.UNAVAILABLE, null, List.of(), List.of(), sourceStatuses, List.of());
         }
 
-        List<OfferSourceAdapter.Offer> offers = successful.stream()
-                .flatMap(result -> result.offers().stream())
+        List<SourcedOffer> sourcedOffers = successful.stream()
+                .flatMap(result -> result.offers().stream()
+                        .map(offer -> new SourcedOffer(result.sourceId(), result.sourceName(), result.checkedAt(), offer)))
                 .toList();
+        List<OfferSourceAdapter.Offer> offers = sourcedOffers.stream().map(SourcedOffer::offer).toList();
         boolean partial = sourceStatuses.stream().anyMatch(status ->
                 status.state() == SourceState.PARTIAL
                         || status.state() == SourceState.UNAVAILABLE
@@ -82,7 +78,8 @@ public final class OfferSearchOrchestrator {
                 checkedAt,
                 offers,
                 successful.stream().map(OfferSourceAdapter.SearchResult::sourceId).toList(),
-                sourceStatuses);
+                sourceStatuses,
+                sourcedOffers);
     }
 
     private static String safeSourceId(OfferSourceAdapter adapter) {
@@ -94,43 +91,29 @@ public final class OfferSearchOrchestrator {
         return Math.max(0L, (System.nanoTime() - startedAt) / 1_000_000L);
     }
 
-    public enum SearchStatus {
-        UNAVAILABLE,
-        AVAILABLE,
-        PARTIAL
-    }
+    public enum SearchStatus { UNAVAILABLE, AVAILABLE, PARTIAL }
+    public enum SourceState { SUCCESS, PARTIAL, UNAVAILABLE, NOT_AUTHORIZED }
 
-    public enum SourceState {
-        SUCCESS,
-        PARTIAL,
-        UNAVAILABLE,
-        NOT_AUTHORIZED
-    }
+    public record SourceStatus(String sourceId, String name, SourceState state, Instant checkedAt,
+                               Long latencyMs, int resultCount, String coverageNote) {}
 
-    public record SourceStatus(
-            String sourceId,
-            String name,
-            SourceState state,
-            Instant checkedAt,
-            Long latencyMs,
-            int resultCount,
-            String coverageNote) {
-    }
+    /** Keeps the provider identity attached to each offer through aggregation. */
+    public record SourcedOffer(String sourceId, String sourceName, Instant checkedAt,
+                               OfferSourceAdapter.Offer offer) {}
 
-    public record SearchOutcome(
-            SearchStatus status,
-            Instant checkedAt,
-            List<OfferSourceAdapter.Offer> offers,
-            List<String> successfulSourceIds,
-            List<SourceStatus> sourceStatuses) {
+    public record SearchOutcome(SearchStatus status, Instant checkedAt,
+                                List<OfferSourceAdapter.Offer> offers,
+                                List<String> successfulSourceIds,
+                                List<SourceStatus> sourceStatuses,
+                                List<SourcedOffer> sourcedOffers) {
         public SearchOutcome {
             offers = offers == null ? List.of() : List.copyOf(offers);
             successfulSourceIds = successfulSourceIds == null ? List.of() : List.copyOf(successfulSourceIds);
             sourceStatuses = sourceStatuses == null ? List.of() : List.copyOf(sourceStatuses);
+            sourcedOffers = sourcedOffers == null ? List.of() : List.copyOf(sourcedOffers);
         }
-
         private static SearchOutcome unavailable() {
-            return new SearchOutcome(SearchStatus.UNAVAILABLE, null, List.of(), List.of(), List.of());
+            return new SearchOutcome(SearchStatus.UNAVAILABLE, null, List.of(), List.of(), List.of(), List.of());
         }
     }
 }

@@ -1,5 +1,7 @@
 package it.teresia.api;
 
+import it.teresia.offers.OfferSourceAdapter;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -8,12 +10,14 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import java.time.Instant;
-import java.util.UUID;
 import java.util.List;
+import java.util.UUID;
 
 @Path("/api/v1/offers")
 @Produces(MediaType.APPLICATION_JSON)
 public class OffersMapResource {
+    @Inject
+    OfferMapSearchService searchService;
 
     @GET
     @Path("/map")
@@ -39,15 +43,27 @@ public class OffersMapResource {
                     "Specificare prodotto e coordinate valide; raggio e limite devono rispettare i valori consentiti.");
         }
 
-        // Deliberately fail closed: no commercial source is queried until G1 is passed.
-        return error(Response.Status.SERVICE_UNAVAILABLE, "NO_AUTHORIZED_LIVE_SOURCES",
-                "La ricerca live non è ancora attiva: le fonti commerciali autorizzate non sono state configurate.");
+        double radius = radiusKm == null ? 5.0 : radiusKm;
+        int resultLimit = limit == null ? 50 : limit;
+        OfferMapSearchService.SearchResult result = searchService.search(
+                new OfferSourceAdapter.SearchRequest(query.trim(), latitude, longitude,
+                        radius, retailerKeys, resultLimit), normalizedSort);
+
+        if (result.unavailable()) {
+            String message = result.sources().isEmpty()
+                    ? "La ricerca live non è ancora attiva: le fonti commerciali autorizzate non sono state configurate."
+                    : "Nessuna fonte commerciale autorizzata è attualmente disponibile.";
+            return Response.status(Response.Status.SERVICE_UNAVAILABLE)
+                    .entity(new OfferSearchUnavailable("NO_AUTHORIZED_LIVE_SOURCES", message,
+                            UUID.randomUUID().toString(), Instant.now(), result.sources()))
+                    .build();
+        }
+        return Response.ok(result.response()).build();
     }
 
     private Response error(Response.Status status, String code, String message) {
-        String requestId = UUID.randomUUID().toString();
         return Response.status(status)
-                .entity(new ApiError(code, message, requestId, Instant.now()))
+                .entity(new ApiError(code, message, UUID.randomUUID().toString(), Instant.now()))
                 .build();
     }
 }

@@ -72,6 +72,58 @@ public class StoreCatalogRepository {
         }
     }
 
+    /**
+     * Resolves an offer to one active, rights-approved store only when the source
+     * retailer key matches and the store coordinates have been verified.
+     * Distance is calculated by PostGIS from the search origin, in metres.
+     */
+    public Optional<StoreSummary> findVerifiedOfferStore(
+            UUID storeId, String retailerKey, double latitude, double longitude, double radiusKm) {
+        if (storeId == null || retailerKey == null || retailerKey.isBlank()
+                || !Double.isFinite(latitude) || !Double.isFinite(longitude)
+                || !Double.isFinite(radiusKm) || radiusKm < 0.5 || radiusKm > 50) {
+            return Optional.empty();
+        }
+        String sql = """
+                SELECT s.id, s.retailer_id, r.name AS retailer_name,
+                       COALESCE(ro.legal_name, s.operator_name) AS operator_name, s.name,
+                       s.address_line, s.municipality, s.postal_code, s.province, s.region,
+                       s.country_code, s.latitude, s.longitude, s.location_verified_at,
+                       s.coordinate_accuracy_meters, COALESCE(s.image_url, r.logo_url) AS image_url,
+                       ST_Distance(s.location,
+                           ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) AS distance_meters
+                FROM stores s
+                JOIN retailers r ON r.id = s.retailer_id
+                LEFT JOIN retail_operators ro ON ro.id = s.operator_id AND ro.status = 'ACTIVE'
+                JOIN catalog_sources cs ON cs.id = s.source_id
+                WHERE s.id = ?
+                  AND r.brand_key = ?
+                  AND s.status = 'ACTIVE'
+                  AND r.status = 'ACTIVE'
+                  AND s.location_verified_at IS NOT NULL
+                  AND cs.enabled = TRUE
+                  AND cs.rights_status = 'APPROVED'
+                  AND ST_DWithin(s.location,
+                      ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)
+                """;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setDouble(1, longitude);
+            statement.setDouble(2, latitude);
+            statement.setObject(3, storeId);
+            statement.setString(4, retailerKey);
+            statement.setDouble(5, longitude);
+            statement.setDouble(6, latitude);
+            statement.setDouble(7, radiusKm * 1000.0);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (!rs.next()) return Optional.empty();
+                return Optional.of(mapSummary(rs, rs.getDouble("distance_meters")));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Unable to verify offer store association", e);
+        }
+    }
+
     public Optional<StoreDetail> findById(UUID storeId) {
         String sql = """
                 SELECT s.id, s.retailer_id, r.name AS retailer_name,
