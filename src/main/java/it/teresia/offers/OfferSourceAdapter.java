@@ -21,6 +21,9 @@ public interface OfferSourceAdapter {
 
     boolean isAuthorizedForDownstreamUse();
 
+    /** Optional retailer scope owned by this adapter; used for least-privilege rights checks. */
+    default String authorizationRetailerKey() { return null; }
+
     SearchResult search(SearchRequest request);
 
     record SearchRequest(
