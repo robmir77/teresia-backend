@@ -122,7 +122,12 @@ public final class AldiProductSearchParser {
                           BigDecimal previousPrice, boolean notForSale,
                           boolean discontinued, boolean abstractProduct,
                           String notForSaleReason, String onSaleDate, String sourceUrl) {
-        public boolean sellable() {
+        /** notForSale is an online-channel restriction; it does not prove physical-store unavailability. */
+        public boolean eligibleForPhysicalPriceDisplay() {
+            return !discontinued && !abstractProduct;
+        }
+
+        public boolean onlinePurchasable() {
             return !notForSale && !discontinued && !abstractProduct;
         }
     }
