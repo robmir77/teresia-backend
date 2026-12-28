@@ -2,6 +2,7 @@ package it.teresia.offers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.IOException;
@@ -36,6 +37,7 @@ public class EsselungaOfferSourceAdapter implements OfferSourceAdapter {
     private final EsselungaDigitalGridParser parser;
     private final Clock clock;
 
+    @Inject
     public EsselungaOfferSourceAdapter(ObjectMapper mapper) {
         this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build(),
                 new EsselungaDigitalGridParser(mapper, Clock.systemUTC()), Clock.systemUTC());
