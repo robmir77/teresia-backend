@@ -20,8 +20,8 @@ class UnitPriceNormalizerTest {
 
         assertEquals(0, new BigDecimal("4.00").compareTo(pack500g.amountPerReferenceUnit()));
         assertEquals(0, new BigDecimal("3.60").compareTo(pack750g.amountPerReferenceUnit()));
-        assertEquals(0, new BigDecimal("2.00").compareTo(packpack750ml.amountPerReferenceUnit()));
-        assertEquals(0, 750ml.amountPerReferenceUnit().compareTo(oneLitre.amountPerReferenceUnit()));
+        assertEquals(0, new BigDecimal("2.00").compareTo(pack750ml.amountPerReferenceUnit()));
+        assertEquals(0, pack750ml.amountPerReferenceUnit().compareTo(oneLitre.amountPerReferenceUnit()));
         assertEquals("€/kg", pack500g.displayUnit());
         assertEquals("€/l", pack750ml.displayUnit());
     }
