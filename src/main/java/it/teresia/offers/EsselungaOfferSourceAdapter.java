@@ -50,6 +50,7 @@ public class EsselungaOfferSourceAdapter implements OfferSourceAdapter {
     }
 
     @Override public String sourceId() { return SOURCE_ID; }
+    @Override public String authorizationRetailerKey() { return "esselunga"; }
 
     @Override public boolean isConfigured() {
         if (endpoint == null || endpoint.isBlank()) return false;
