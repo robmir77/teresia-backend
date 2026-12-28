@@ -30,7 +30,7 @@ public class EsselungaOfferSourceAdapter implements OfferSourceAdapter {
     private static final String ALLOWED_HOST = "www.esselunga.it";
     private static final String ALLOWED_PATH = "/services/istituzionale35/digital-grid.condition:";
 
-    @ConfigProperty(name = "teresia.sources.esselunga.endpoint", defaultValue = "")
+    @ConfigProperty(name = "teresia.sources.esselunga.endpoint", defaultValue = "disabled")
     String endpoint;
 
     private final HttpClient httpClient;
@@ -53,7 +53,7 @@ public class EsselungaOfferSourceAdapter implements OfferSourceAdapter {
     @Override public String authorizationRetailerKey() { return "esselunga"; }
 
     @Override public boolean isConfigured() {
-        if (endpoint == null || endpoint.isBlank()) return false;
+        if (endpoint == null || endpoint.isBlank() || "disabled".equalsIgnoreCase(endpoint.trim())) return false;
         try {
             URI uri = URI.create(endpoint);
             return "https".equalsIgnoreCase(uri.getScheme())
