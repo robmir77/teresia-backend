@@ -50,6 +50,7 @@ class AldiProductSearchParserTest {
         assertEquals(2, items.size());
         assertTrue(items.get(0).eligibleForPhysicalPriceDisplay(), "notForSale is online-only");
         assertTrue(items.get(1).eligibleForPhysicalPriceDisplay(), "missing online flag does not block physical price");
+        assertFalse(items.get(1).notForSaleKnown(), "missing flag must remain unknown, not be inferred");
     }
 
     @Test
