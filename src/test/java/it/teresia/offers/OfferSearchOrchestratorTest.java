@@ -107,6 +107,26 @@ class OfferSearchOrchestratorTest {
         assertEquals(OfferSearchOrchestrator.SourceState.NOT_AUTHORIZED, outcome.sourceStatuses().get(0).state());
     }
 
+    @Test
+    void passesAdapterOwnedRetailerScopeToRightsCheckerForUnfilteredSearch() {
+        AtomicInteger authorizedForEsselunga = new AtomicInteger();
+        OfferSourceAdapter adapter = new OfferSourceAdapter() {
+            @Override public String sourceId() { return "esselunga"; }
+            @Override public boolean isConfigured() { return true; }
+            @Override public boolean isAuthorizedForDownstreamUse() { return true; }
+            @Override public String authorizationRetailerKey() { return "esselunga"; }
+            @Override public SearchResult search(SearchRequest request) { return result("esselunga", true); }
+        };
+
+        var outcome = new OfferSearchOrchestrator(List.of(adapter), true, (source, scopedRequest) -> {
+            if (scopedRequest.retailerKeys().equals(List.of("esselunga"))) authorizedForEsselunga.incrementAndGet();
+            return true;
+        }).search(request());
+
+        assertEquals(1, authorizedForEsselunga.get());
+        assertEquals(OfferSearchOrchestrator.SearchStatus.AVAILABLE, outcome.status());
+    }
+
     private static OfferSourceAdapter.SearchRequest request() {
         return new OfferSourceAdapter.SearchRequest("latte", 45.4642, 9.19, 5, List.of(), 20);
     }
