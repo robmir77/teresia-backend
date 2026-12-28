@@ -97,12 +97,12 @@ public class AldiOfferSourceAdapter implements OfferSourceAdapter {
             }
             var catalog = parser.parse(response.body(), url, request.limit());
             List<Offer> offers = catalog.listings().stream()
-                    .filter(AldiProductSearchParser.Listing::sellable)
+                    .filter(AldiProductSearchParser.Listing::eligibleForPhysicalPriceDisplay)
                     .map(item -> new Offer(
                             item.sku(), "aldi", null, item.name(), item.brand(), null,
                             item.amount(), item.currency(), item.unitAmount(), item.unit(),
                             item.packageQuantity(), item.packageUnit(), null, null,
-                            false, item.onSaleDate() == null ? null : "Disponibile dal " + item.onSaleDate(),
+                            false, item.onSaleDate() == null ? (item.notForSale() ? "Non acquistabile online; disponibilità fisica da verificare" : null) : "Disponibile dal " + item.onSaleDate() + (item.notForSale() ? "; non acquistabile online" : ""),
                             url))
                     .toList();
             return new SearchResult(SOURCE_ID, "ALDI Italia", clock.instant(), false, offers);
