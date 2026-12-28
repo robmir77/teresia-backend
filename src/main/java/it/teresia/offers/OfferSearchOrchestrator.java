@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Coordinates provider-neutral live offer adapters without persisting payloads.
- * The deployment gate is checked before any adapter is invoked.
+ * The deployment gate is checked before any adapter is inspected or invoked.
  */
 public final class OfferSearchOrchestrator {
 
@@ -23,41 +23,55 @@ public final class OfferSearchOrchestrator {
             return SearchOutcome.unavailable();
         }
 
-        List<OfferSourceAdapter> eligible = adapters.stream()
-                .filter(OfferSourceAdapter::isConfigured)
-                .filter(OfferSourceAdapter::isAuthorizedForDownstreamUse)
-                .toList();
-
-        if (eligible.isEmpty()) {
-            return SearchOutcome.unavailable();
-        }
-
         List<OfferSourceAdapter.SearchResult> successful = new ArrayList<>();
-        int failedSources = 0;
-        for (OfferSourceAdapter adapter : eligible) {
+        List<SourceStatus> sourceStatuses = new ArrayList<>();
+
+        for (OfferSourceAdapter adapter : adapters) {
+            String sourceId = safeSourceId(adapter);
+            if (!adapter.isConfigured()) {
+                sourceStatuses.add(new SourceStatus(sourceId, sourceId, SourceState.UNAVAILABLE,
+                        null, null, 0, "Fonte non configurata"));
+                continue;
+            }
+            if (!adapter.isAuthorizedForDownstreamUse()) {
+                sourceStatuses.add(new SourceStatus(sourceId, sourceId, SourceState.NOT_AUTHORIZED,
+                        null, null, 0, "Diritti downstream non verificati"));
+                continue;
+            }
+
+            long startedAt = System.nanoTime();
             try {
                 OfferSourceAdapter.SearchResult result = adapter.search(request);
+                long latencyMs = elapsedMillis(startedAt);
                 if (result == null || result.checkedAt() == null
-                        || result.sourceId() == null
-                        || !adapter.sourceId().equals(result.sourceId())) {
-                    failedSources++;
+                        || result.sourceId() == null || !sourceId.equals(result.sourceId())) {
+                    sourceStatuses.add(new SourceStatus(sourceId, sourceId, SourceState.UNAVAILABLE,
+                            null, latencyMs, 0, "Risposta fonte non valida"));
                     continue;
                 }
+
                 successful.add(result);
+                SourceState state = result.complete() ? SourceState.SUCCESS : SourceState.PARTIAL;
+                sourceStatuses.add(new SourceStatus(sourceId,
+                        result.sourceName() == null || result.sourceName().isBlank() ? sourceId : result.sourceName(),
+                        state, result.checkedAt(), latencyMs, result.offers().size(), null));
             } catch (RuntimeException exception) {
-                // A source failure must not discard successful responses from other licensed sources.
-                failedSources++;
+                sourceStatuses.add(new SourceStatus(sourceId, sourceId, SourceState.UNAVAILABLE,
+                        null, elapsedMillis(startedAt), 0, "Fonte temporaneamente non disponibile"));
             }
         }
 
         if (successful.isEmpty()) {
-            return SearchOutcome.unavailable();
+            return new SearchOutcome(SearchStatus.UNAVAILABLE, null, List.of(), List.of(), sourceStatuses);
         }
 
         List<OfferSourceAdapter.Offer> offers = successful.stream()
                 .flatMap(result -> result.offers().stream())
                 .toList();
-        boolean partial = failedSources > 0 || successful.stream().anyMatch(result -> !result.complete());
+        boolean partial = sourceStatuses.stream().anyMatch(status ->
+                status.state() == SourceState.PARTIAL
+                        || status.state() == SourceState.UNAVAILABLE
+                        || status.state() == SourceState.NOT_AUTHORIZED);
         Instant checkedAt = successful.stream()
                 .map(OfferSourceAdapter.SearchResult::checkedAt)
                 .min(Instant::compareTo)
@@ -67,7 +81,17 @@ public final class OfferSearchOrchestrator {
                 partial ? SearchStatus.PARTIAL : SearchStatus.AVAILABLE,
                 checkedAt,
                 offers,
-                successful.stream().map(OfferSourceAdapter.SearchResult::sourceId).toList());
+                successful.stream().map(OfferSourceAdapter.SearchResult::sourceId).toList(),
+                sourceStatuses);
+    }
+
+    private static String safeSourceId(OfferSourceAdapter adapter) {
+        String id = adapter.sourceId();
+        return id == null || id.isBlank() ? "unknown" : id;
+    }
+
+    private static long elapsedMillis(long startedAt) {
+        return Math.max(0L, (System.nanoTime() - startedAt) / 1_000_000L);
     }
 
     public enum SearchStatus {
@@ -76,18 +100,37 @@ public final class OfferSearchOrchestrator {
         PARTIAL
     }
 
+    public enum SourceState {
+        SUCCESS,
+        PARTIAL,
+        UNAVAILABLE,
+        NOT_AUTHORIZED
+    }
+
+    public record SourceStatus(
+            String sourceId,
+            String name,
+            SourceState state,
+            Instant checkedAt,
+            Long latencyMs,
+            int resultCount,
+            String coverageNote) {
+    }
+
     public record SearchOutcome(
             SearchStatus status,
             Instant checkedAt,
             List<OfferSourceAdapter.Offer> offers,
-            List<String> successfulSourceIds) {
+            List<String> successfulSourceIds,
+            List<SourceStatus> sourceStatuses) {
         public SearchOutcome {
             offers = offers == null ? List.of() : List.copyOf(offers);
             successfulSourceIds = successfulSourceIds == null ? List.of() : List.copyOf(successfulSourceIds);
+            sourceStatuses = sourceStatuses == null ? List.of() : List.copyOf(sourceStatuses);
         }
 
         private static SearchOutcome unavailable() {
-            return new SearchOutcome(SearchStatus.UNAVAILABLE, null, List.of(), List.of());
+            return new SearchOutcome(SearchStatus.UNAVAILABLE, null, List.of(), List.of(), List.of());
         }
     }
 }

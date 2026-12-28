@@ -7,12 +7,13 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class OfferSearchOrchestratorTest {
 
     @Test
-    void disabledGateNeverInvokesConfiguredAuthorizedAdapter() {
+    void disabledGateNeverInspectsOrInvokesConfiguredAuthorizedAdapter() {
         AtomicInteger calls = new AtomicInteger();
         OfferSourceAdapter adapter = adapter("source-a", true, true, request -> {
             calls.incrementAndGet();
@@ -24,27 +25,35 @@ class OfferSearchOrchestratorTest {
         assertEquals(OfferSearchOrchestrator.SearchStatus.UNAVAILABLE, outcome.status());
         assertEquals(0, calls.get());
         assertNull(outcome.checkedAt());
+        assertEquals(List.of(), outcome.sourceStatuses());
     }
 
     @Test
-    void skipsAdaptersWithoutDownstreamAuthorization() {
+    void recordsUnconfiguredAndUnauthorizedSourcesWithoutInvokingThem() {
         AtomicInteger calls = new AtomicInteger();
-        OfferSourceAdapter adapter = adapter("source-a", true, false, request -> {
+        var unconfigured = adapter("source-a", false, true, request -> {
             calls.incrementAndGet();
             return result("source-a", true);
         });
+        var unauthorized = adapter("source-b", true, false, request -> {
+            calls.incrementAndGet();
+            return result("source-b", true);
+        });
 
-        var outcome = new OfferSearchOrchestrator(List.of(adapter), true).search(request());
+        var outcome = new OfferSearchOrchestrator(List.of(unconfigured, unauthorized), true).search(request());
 
         assertEquals(OfferSearchOrchestrator.SearchStatus.UNAVAILABLE, outcome.status());
         assertEquals(0, calls.get());
+        assertEquals(2, outcome.sourceStatuses().size());
+        assertEquals(OfferSearchOrchestrator.SourceState.UNAVAILABLE, outcome.sourceStatuses().get(0).state());
+        assertEquals(OfferSearchOrchestrator.SourceState.NOT_AUTHORIZED, outcome.sourceStatuses().get(1).state());
     }
 
     @Test
-    void reportsPartialWhenAnAuthorizedSourceFails() {
+    void reportsPartialAndPerSourceDiagnosticsWhenAnAuthorizedSourceFails() {
         OfferSourceAdapter successful = adapter("source-a", true, true, request -> result("source-a", true));
         OfferSourceAdapter failing = adapter("source-b", true, true, request -> {
-            throw new IllegalStateException("source unavailable");
+            throw new IllegalStateException("private provider error must not leak");
         });
 
         var outcome = new OfferSearchOrchestrator(List.of(successful, failing), true).search(request());
@@ -52,6 +61,11 @@ class OfferSearchOrchestratorTest {
         assertEquals(OfferSearchOrchestrator.SearchStatus.PARTIAL, outcome.status());
         assertEquals(List.of("source-a"), outcome.successfulSourceIds());
         assertEquals(Instant.parse("2026-12-28T07:30:00Z"), outcome.checkedAt());
+        assertEquals(2, outcome.sourceStatuses().size());
+        assertEquals(OfferSearchOrchestrator.SourceState.SUCCESS, outcome.sourceStatuses().get(0).state());
+        assertEquals(OfferSearchOrchestrator.SourceState.UNAVAILABLE, outcome.sourceStatuses().get(1).state());
+        assertEquals("Fonte temporaneamente non disponibile", outcome.sourceStatuses().get(1).coverageNote());
+        assertNotNull(outcome.sourceStatuses().get(0).latencyMs());
     }
 
     @Test
@@ -62,6 +76,18 @@ class OfferSearchOrchestratorTest {
         var outcome = new OfferSearchOrchestrator(List.of(adapter), true).search(request());
 
         assertEquals(OfferSearchOrchestrator.SearchStatus.UNAVAILABLE, outcome.status());
+        assertEquals(OfferSearchOrchestrator.SourceState.UNAVAILABLE, outcome.sourceStatuses().get(0).state());
+    }
+
+    @Test
+    void marksIncompleteSourceResponseAsPartial() {
+        OfferSourceAdapter adapter = adapter("source-a", true, true,
+                request -> result("source-a", false));
+
+        var outcome = new OfferSearchOrchestrator(List.of(adapter), true).search(request());
+
+        assertEquals(OfferSearchOrchestrator.SearchStatus.PARTIAL, outcome.status());
+        assertEquals(OfferSearchOrchestrator.SourceState.PARTIAL, outcome.sourceStatuses().get(0).state());
     }
 
     private static OfferSourceAdapter.SearchRequest request() {
