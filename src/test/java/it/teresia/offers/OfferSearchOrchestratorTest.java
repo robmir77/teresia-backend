@@ -20,7 +20,7 @@ class OfferSearchOrchestratorTest {
             return result("source-a", true);
         });
 
-        var outcome = new OfferSearchOrchestrator(List.of(adapter), false).search(request());
+        var outcome = new OfferSearchOrchestrator(List.of(adapter), false, (source, request) -> true).search(request());
 
         assertEquals(OfferSearchOrchestrator.SearchStatus.UNAVAILABLE, outcome.status());
         assertEquals(0, calls.get());
@@ -40,7 +40,7 @@ class OfferSearchOrchestratorTest {
             return result("source-b", true);
         });
 
-        var outcome = new OfferSearchOrchestrator(List.of(unconfigured, unauthorized), true).search(request());
+        var outcome = new OfferSearchOrchestrator(List.of(unconfigured, unauthorized), true, (source, request) -> true).search(request());
 
         assertEquals(OfferSearchOrchestrator.SearchStatus.UNAVAILABLE, outcome.status());
         assertEquals(0, calls.get());
@@ -56,7 +56,7 @@ class OfferSearchOrchestratorTest {
             throw new IllegalStateException("private provider error must not leak");
         });
 
-        var outcome = new OfferSearchOrchestrator(List.of(successful, failing), true).search(request());
+        var outcome = new OfferSearchOrchestrator(List.of(successful, failing), true, (source, request) -> true).search(request());
 
         assertEquals(OfferSearchOrchestrator.SearchStatus.PARTIAL, outcome.status());
         assertEquals(List.of("source-a"), outcome.successfulSourceIds());
@@ -73,7 +73,7 @@ class OfferSearchOrchestratorTest {
         OfferSourceAdapter adapter = adapter("source-a", true, true,
                 request -> result("unexpected-source", true));
 
-        var outcome = new OfferSearchOrchestrator(List.of(adapter), true).search(request());
+        var outcome = new OfferSearchOrchestrator(List.of(adapter), true, (source, request) -> true).search(request());
 
         assertEquals(OfferSearchOrchestrator.SearchStatus.UNAVAILABLE, outcome.status());
         assertEquals(OfferSearchOrchestrator.SourceState.UNAVAILABLE, outcome.sourceStatuses().get(0).state());

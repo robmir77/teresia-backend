@@ -2,6 +2,7 @@ package it.teresia.api;
 
 import it.teresia.offers.OfferSearchOrchestrator;
 import it.teresia.offers.OfferSourceAdapter;
+import it.teresia.offers.SourceRightsChecker;
 import it.teresia.stores.StoreCatalogRepository;
 import it.teresia.stores.StoreSummary;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -27,26 +28,35 @@ public class OfferMapSearchService {
 
     private final List<OfferSourceAdapter> adapters;
     private final boolean liveSourcesEnabled;
+    private final SourceRightsChecker rightsChecker;
 
     @Inject
     public OfferMapSearchService(
             Instance<OfferSourceAdapter> adapters,
-            @ConfigProperty(name = "teresia.sources.live.enabled", defaultValue = "false") boolean liveSourcesEnabled) {
+            @ConfigProperty(name = "teresia.sources.live.enabled", defaultValue = "false") boolean liveSourcesEnabled,
+            SourceRightsChecker rightsChecker) {
         this.adapters = adapters.stream().toList();
         this.liveSourcesEnabled = liveSourcesEnabled;
+        this.rightsChecker = rightsChecker;
     }
 
-    /** Package-private constructor keeps the service deterministic in focused tests. */
+    /** Package-private constructor keeps focused service tests independent of database rights rows. */
     OfferMapSearchService(List<OfferSourceAdapter> adapters, boolean liveSourcesEnabled,
                           StoreCatalogRepository storeRepository) {
+        this(adapters, liveSourcesEnabled, storeRepository, (sourceKey, request) -> true);
+    }
+
+    OfferMapSearchService(List<OfferSourceAdapter> adapters, boolean liveSourcesEnabled,
+                          StoreCatalogRepository storeRepository, SourceRightsChecker rightsChecker) {
         this.adapters = adapters == null ? List.of() : List.copyOf(adapters);
         this.liveSourcesEnabled = liveSourcesEnabled;
         this.storeRepository = storeRepository;
+        this.rightsChecker = rightsChecker == null ? (sourceKey, request) -> false : rightsChecker;
     }
 
     public SearchResult search(OfferSourceAdapter.SearchRequest request, String sort) {
         OfferSearchOrchestrator.SearchOutcome outcome =
-                new OfferSearchOrchestrator(adapters, liveSourcesEnabled).search(request);
+                new OfferSearchOrchestrator(adapters, liveSourcesEnabled, rightsChecker).search(request);
         List<OfferSourceStatusView> sources = outcome.sourceStatuses().stream()
                 .map(OfferSourceStatusView::from).toList();
         if (outcome.status() == OfferSearchOrchestrator.SearchStatus.UNAVAILABLE) {

@@ -11,10 +11,13 @@ import java.util.List;
 public final class OfferSearchOrchestrator {
     private final List<OfferSourceAdapter> adapters;
     private final boolean liveSourcesEnabled;
+    private final SourceRightsChecker rightsChecker;
 
-    public OfferSearchOrchestrator(List<OfferSourceAdapter> adapters, boolean liveSourcesEnabled) {
+    public OfferSearchOrchestrator(List<OfferSourceAdapter> adapters, boolean liveSourcesEnabled,
+                                   SourceRightsChecker rightsChecker) {
         this.adapters = adapters == null ? List.of() : List.copyOf(adapters);
         this.liveSourcesEnabled = liveSourcesEnabled;
+        this.rightsChecker = rightsChecker == null ? (sourceKey, request) -> false : rightsChecker;
     }
 
     public SearchOutcome search(OfferSourceAdapter.SearchRequest request) {
@@ -29,7 +32,8 @@ public final class OfferSearchOrchestrator {
                         null, null, 0, "Fonte non configurata"));
                 continue;
             }
-            if (!adapter.isAuthorizedForDownstreamUse()) {
+            if (!adapter.isAuthorizedForDownstreamUse()
+                    || !rightsChecker.isAuthorizedForPriceSearch(sourceId, request)) {
                 sourceStatuses.add(new SourceStatus(sourceId, sourceId, SourceState.NOT_AUTHORIZED,
                         null, null, 0, "Diritti downstream non verificati"));
                 continue;
