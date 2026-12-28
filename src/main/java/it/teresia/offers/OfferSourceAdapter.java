@@ -3,6 +3,9 @@ package it.teresia.offers;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Provider-neutral boundary for licensed retail offer feeds.
@@ -58,6 +61,8 @@ public interface OfferSourceAdapter {
             String currency,
             BigDecimal unitAmount,
             String unit,
+            BigDecimal packageQuantity,
+            String packageUnit,
             Instant validFrom,
             Instant validUntil,
             boolean loyaltyRequired,
@@ -76,12 +81,41 @@ public interface OfferSourceAdapter {
             if (unitAmount != null && unitAmount.signum() < 0) {
                 throw new IllegalArgumentException("Unit price cannot be negative");
             }
+            if ((packageQuantity == null) != (packageUnit == null)
+                    || (packageQuantity != null && packageQuantity.signum() <= 0)) {
+                throw new IllegalArgumentException("Package quantity and unit must be supplied together and quantity must be positive");
+            }
             if (ean != null && !ean.isBlank() && !ean.matches("\\d{8}|\\d{12,14}")) {
                 throw new IllegalArgumentException("EAN/GTIN must contain 8, 12, 13 or 14 digits");
             }
             if (validFrom != null && validUntil != null && !validUntil.isAfter(validFrom)) {
                 throw new IllegalArgumentException("Offer validity end must be after its start");
             }
+        }
+
+        /**
+         * Returns a comparable reference-unit price only when the package quantity
+         * or an explicit quoted denominator is available. The package price remains
+         * the authoritative shelf price and is never overwritten.
+         */
+        public Optional<UnitPriceNormalizer.ComparableUnitPrice> normalizedUnitPrice() {
+            if (packageQuantity != null && packageUnit != null) {
+                return UnitPriceNormalizer.fromPackage(amount, packageQuantity, packageUnit, currency);
+            }
+            if (unitAmount == null || unit == null || unit.isBlank()) return Optional.empty();
+
+            String denominator = unit.trim().toLowerCase(java.util.Locale.ROOT);
+            Matcher matcher = Pattern.compile("^([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|mg|l|cl|ml|pz|pezzi?|m|cm|m2|m²|cm2|cm²)$")
+                    .matcher(denominator);
+            if (matcher.matches()) {
+                return UnitPriceNormalizer.fromQuotedUnitPrice(
+                        unitAmount, new BigDecimal(matcher.group(1)), matcher.group(2), currency);
+            }
+            if (denominator.startsWith("€/")) {
+                return UnitPriceNormalizer.fromQuotedUnitPrice(
+                        unitAmount, BigDecimal.ONE, denominator.substring(2), currency);
+            }
+            return Optional.empty();
         }
     }
 }
