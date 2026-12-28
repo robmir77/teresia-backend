@@ -63,5 +63,25 @@ public interface OfferSourceAdapter {
             boolean loyaltyRequired,
             String conditions,
             String sourceUrl) {
+        public Offer {
+            if (sourceOfferId == null || sourceOfferId.isBlank()
+                    || retailerKey == null || retailerKey.isBlank()
+                    || productName == null || productName.isBlank()) {
+                throw new IllegalArgumentException("Offer identity and product name are required");
+            }
+            if (amount == null || amount.signum() < 0
+                    || currency == null || !currency.matches("[A-Z]{3}")) {
+                throw new IllegalArgumentException("Offer price and ISO currency are required");
+            }
+            if (unitAmount != null && unitAmount.signum() < 0) {
+                throw new IllegalArgumentException("Unit price cannot be negative");
+            }
+            if (ean != null && !ean.isBlank() && !ean.matches("\\d{8}|\\d{12,14}")) {
+                throw new IllegalArgumentException("EAN/GTIN must contain 8, 12, 13 or 14 digits");
+            }
+            if (validFrom != null && validUntil != null && !validUntil.isAfter(validFrom)) {
+                throw new IllegalArgumentException("Offer validity end must be after its start");
+            }
+        }
     }
 }
