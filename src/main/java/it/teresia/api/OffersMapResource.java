@@ -9,6 +9,7 @@ import jakarta.ws.rs.core.Response;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.List;
 
 @Path("/api/v1/offers")
 @Produces(MediaType.APPLICATION_JSON)
@@ -22,11 +23,17 @@ public class OffersMapResource {
             @QueryParam("lon") Double longitude,
             @QueryParam("radiusKm") Double radiusKm,
             @QueryParam("sort") String sort,
+            @QueryParam("retailer") List<String> retailerKeys,
             @QueryParam("limit") Integer limit) {
 
-        if (query == null || query.isBlank() || latitude == null || longitude == null
+        String normalizedSort = sort == null || sort.isBlank() ? "price" : sort;
+        if (query == null || query.trim().length() < 2 || query.length() > 160
+                || latitude == null || longitude == null
+                || !Double.isFinite(latitude) || !Double.isFinite(longitude)
                 || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180
-                || (radiusKm != null && (radiusKm < 0.5 || radiusKm > 50))
+                || (radiusKm != null && (!Double.isFinite(radiusKm) || radiusKm < 0.5 || radiusKm > 50))
+                || !List.of("price", "unitPrice", "distance").contains(normalizedSort)
+                || (retailerKeys != null && retailerKeys.size() > 20)
                 || (limit != null && (limit < 1 || limit > 100))) {
             return error(Response.Status.BAD_REQUEST, "INVALID_SEARCH_PARAMETERS",
                     "Specificare prodotto e coordinate valide; raggio e limite devono rispettare i valori consentiti.");
