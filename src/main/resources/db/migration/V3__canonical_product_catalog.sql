@@ -12,7 +12,7 @@ DECLARE
     total INTEGER := 0;
     expected_digit INTEGER;
 BEGIN
-    IF normalized !~ '^([0-9]{8}|[0-9]{12,14})$' THEN
+    IF normalized !~ '^(\\d{8}|\\d{12,14})$' THEN
         RETURN FALSE;
     END IF;
 
@@ -65,7 +65,7 @@ CREATE TABLE product_identifiers (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT ck_product_identifier_type CHECK (identifier_type = 'GTIN'),
     CONSTRAINT ck_product_identifier_format CHECK (
-        identifier_value ~ '^([0-9]{8}|[0-9]{12,14})$'
+        identifier_value ~ '^(\\d{8}|\\d{12,14})$'
         AND teresia_gtin_is_valid(identifier_value)
     ),
     CONSTRAINT uq_product_identifier UNIQUE (identifier_type, identifier_value)
