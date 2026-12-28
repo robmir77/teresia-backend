@@ -8,33 +8,59 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class UnitPriceNormalizerTest {
     @Test
-    void normalizesMetricMassAndVolumeToBaseUnits() {
-        var per100g = UnitPriceNormalizer.normalize(new BigDecimal("0.25"), "100g").orElseThrow();
-        var perKg = UnitPriceNormalizer.normalize(new BigDecimal("2.50"), "1kg").orElseThrow();
-        var per100ml = UnitPriceNormalizer.normalize(new BigDecimal("0.149"), "100ml").orElseThrow();
-        var perLitre = UnitPriceNormalizer.normalize(new BigDecimal("1.49"), "1l").orElseThrow();
+    void calculatesReferencePriceFromPackagePriceForWeightAndLiquid() {
+        var 500g = UnitPriceNormalizer.fromPackage(
+                new BigDecimal("2.00"), new BigDecimal("500"), "g", "EUR").orElseThrow();
+        var 750g = UnitPriceNormalizer.fromPackage(
+                new BigDecimal("2.70"), new BigDecimal("750"), "g", "EUR").orElseThrow();
+        var 750ml = UnitPriceNormalizer.fromPackage(
+                new BigDecimal("1.50"), new BigDecimal("750"), "ml", "EUR").orElseThrow();
+        var 1l = UnitPriceNormalizer.fromPackage(
+                new BigDecimal("2.00"), BigDecimal.ONE, "l", "EUR").orElseThrow();
 
-        assertEquals(0, per100g.amountPerBaseUnit().compareTo(perKg.amountPerBaseUnit()));
-        assertEquals("kg", per100g.baseUnit());
-        assertEquals(0, per100ml.amountPerBaseUnit().compareTo(perLitre.amountPerBaseUnit()));
-        assertEquals("l", per100ml.baseUnit());
+        assertEquals(0, new BigDecimal("4.00").compareTo(500g.amountPerReferenceUnit()));
+        assertEquals(0, new BigDecimal("3.60").compareTo(750g.amountPerReferenceUnit()));
+        assertEquals(0, new BigDecimal("2.00").compareTo(750ml.amountPerReferenceUnit()));
+        assertEquals(0, 750ml.amountPerReferenceUnit().compareTo(1l.amountPerReferenceUnit()));
+        assertEquals("€/kg", 500g.displayUnit());
+        assertEquals("€/l", 750ml.displayUnit());
     }
 
     @Test
-    void keepsPiecePricesSeparateFromMassAndVolume() {
-        var piece = UnitPriceNormalizer.normalize(new BigDecimal("2.00"), "1 pezzo").orElseThrow();
-        var mass = UnitPriceNormalizer.normalize(new BigDecimal("2.00"), "1kg").orElseThrow();
-        assertTrue(piece.isComparableWith(
-                UnitPriceNormalizer.normalize(new BigDecimal("4.00"), "2pz").orElseThrow()));
-        assertFalse(piece.isComparableWith(mass));
+    void supportsOtherExplicitReferenceUnits() {
+        var pieces = UnitPriceNormalizer.fromPackage(
+                new BigDecimal("3.00"), new BigDecimal("6"), "pz", "EUR").orElseThrow();
+        var metres = UnitPriceNormalizer.fromPackage(
+                new BigDecimal("5.00"), new BigDecimal("250"), "cm", "EUR").orElseThrow();
+        var area = UnitPriceNormalizer.fromPackage(
+                new BigDecimal("12.00"), new BigDecimal("2"), "m2", "EUR").orElseThrow();
+
+        assertEquals(0, new BigDecimal("0.50").compareTo(pieces.amountPerReferenceUnit()));
+        assertEquals(0, new BigDecimal("2.00").compareTo(metres.amountPerReferenceUnit()));
+        assertEquals(0, new BigDecimal("6.00").compareTo(area.amountPerReferenceUnit()));
     }
 
     @Test
-    void refusesMissingInvalidOrAmbiguousUnits() {
-        assertTrue(UnitPriceNormalizer.normalize(null, "1kg").isEmpty());
-        assertTrue(UnitPriceNormalizer.normalize(new BigDecimal("-1"), "1kg").isEmpty());
-        assertTrue(UnitPriceNormalizer.normalize(new BigDecimal("1"), "confezione").isEmpty());
-        assertTrue(UnitPriceNormalizer.normalize(new BigDecimal("1"), "0g").isEmpty());
-        assertTrue(UnitPriceNormalizer.normalize(new BigDecimal("1"), null).isEmpty());
+    void refusesMissingInvalidOrUnsupportedQuantities() {
+        assertTrue(UnitPriceNormalizer.fromPackage(null, BigDecimal.ONE, "kg", "EUR").isEmpty());
+        assertTrue(UnitPriceNormalizer.fromPackage(BigDecimal.ONE, BigDecimal.ZERO, "kg", "EUR").isEmpty());
+        assertTrue(UnitPriceNormalizer.fromPackage(BigDecimal.ONE, new BigDecimal("-1"), "kg", "EUR").isEmpty());
+        assertTrue(UnitPriceNormalizer.fromPackage(BigDecimal.ONE, BigDecimal.ONE, "confezione", "EUR").isEmpty());
+        assertTrue(UnitPriceNormalizer.fromPackage(BigDecimal.ONE, BigDecimal.ONE, "kg", "EURO").isEmpty());
+    }
+
+    @Test
+    void refusesComparisonsAcrossDifferentDimensionsOrCurrencies() {
+        var mass = UnitPriceNormalizer.fromPackage(
+                BigDecimal.ONE, BigDecimal.ONE, "kg", "EUR").orElseThrow();
+        var liquid = UnitPriceNormalizer.fromPackage(
+                BigDecimal.ONE, BigDecimal.ONE, "l", "EUR").orElseThrow();
+        var foreignCurrency = UnitPriceNormalizer.fromPackage(
+                BigDecimal.ONE, BigDecimal.ONE, "kg", "USD").orElseThrow();
+
+        assertFalse(mass.isComparableWith(liquid));
+        assertFalse(mass.isComparableWith(foreignCurrency));
+        assertTrue(mass.isComparableWith(UnitPriceNormalizer.fromPackage(
+                new BigDecimal("1000"), new BigDecimal("1000"), "g", "EUR").orElseThrow()));
     }
 }
