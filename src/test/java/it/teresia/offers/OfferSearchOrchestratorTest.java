@@ -127,6 +127,32 @@ class OfferSearchOrchestratorTest {
         assertEquals(OfferSearchOrchestrator.SearchStatus.AVAILABLE, outcome.status());
     }
 
+
+    @Test
+    void aldiSourceRequiresAldiScopedGrantBeforeAnyEndpointInvocation() {
+        AtomicInteger calls = new AtomicInteger();
+        OfferSourceAdapter aldi = new OfferSourceAdapter() {
+            @Override public String sourceId() { return "aldi"; }
+            @Override public boolean isConfigured() { return true; }
+            @Override public boolean isAuthorizedForDownstreamUse() { return true; }
+            @Override public String authorizationRetailerKey() { return "aldi"; }
+            @Override public SearchResult search(SearchRequest request) {
+                calls.incrementAndGet();
+                return result("aldi", false);
+            }
+        };
+
+        var outcome = new OfferSearchOrchestrator(List.of(aldi), true, (source, scopedRequest) -> {
+            assertEquals("aldi", source);
+            assertEquals(List.of("aldi"), scopedRequest.retailerKeys());
+            return false; // Neon has no APPROVED PRICE grant for ALDI.
+        }).search(request());
+
+        assertEquals(OfferSearchOrchestrator.SearchStatus.UNAVAILABLE, outcome.status());
+        assertEquals(OfferSearchOrchestrator.SourceState.NOT_AUTHORIZED, outcome.sourceStatuses().get(0).state());
+        assertEquals(0, calls.get(), "ALDI HTTP adapter must not be invoked without its retailer-scoped grant");
+    }
+
     private static OfferSourceAdapter.SearchRequest request() {
         return new OfferSourceAdapter.SearchRequest("latte", 45.4642, 9.19, 5, List.of(), 20);
     }
