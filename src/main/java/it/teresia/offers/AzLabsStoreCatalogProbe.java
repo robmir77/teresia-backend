@@ -13,6 +13,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Optional;
 
 /**
  * Reads AZ Labs retailer/plan metadata at startup. The endpoint is documented
@@ -25,18 +26,19 @@ public class AzLabsStoreCatalogProbe {
     private static final URI STORES_URI =
             URI.create("https://azlabs.ai/api/v1/grocery/stores?country=it");
 
-    @ConfigProperty(name = "AZLABS_API_KEY", defaultValue = "")
-    String apiKey;
+    @ConfigProperty(name = "AZLABS_API_KEY")
+    Optional<String> apiKey;
 
     void onStart(@Observes StartupEvent ignored) {
-        if (apiKey == null || apiKey.isBlank()) {
+        String configuredApiKey = apiKey == null ? "" : apiKey.orElse("");
+        if (configuredApiKey.isBlank()) {
             LOG.info("AZLABS_CATALOG_PROBE skipped: AZLABS_API_KEY not configured");
             return;
         }
         try {
             HttpRequest request = HttpRequest.newBuilder(STORES_URI)
                     .timeout(Duration.ofSeconds(8))
-                    .header("Authorization", "Bearer " + apiKey)
+                    .header("Authorization", "Bearer " + configuredApiKey)
                     .header("X-AZLabs-Client", "teresia")
                     .header("Accept", "application/json")
                     .GET()
