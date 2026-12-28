@@ -33,11 +33,12 @@ class AldiProductSearchParserTest {
         assertEquals("ml", item.packageUnit());
         assertEquals("0.79", item.previousPrice().toPlainString());
         assertEquals("000000000000531446", item.sku(), "The retailer SKU is retained only as a source identifier");
-        assertTrue(item.sellable());
+        assertTrue(item.eligibleForPhysicalPriceDisplay());
+        assertFalse(item.onlinePurchasable());
     }
 
     @Test
-    void marksNotForSaleAndMissingAvailabilityAsNotSellable() {
+    void notForSaleDoesNotExcludePhysicalStorePriceAndMissingFlagIsNotProofOfAvailability() {
         String json = """
                 {"data":{"products":[
                   {"sku":"298260","name":"Latte intero UHT","notForSale":true,
@@ -47,8 +48,8 @@ class AldiProductSearchParserTest {
                 """;
         var items = parser.parse(json, "url", 20).listings();
         assertEquals(2, items.size());
-        assertFalse(items.get(0).sellable());
-        assertFalse(items.get(1).sellable());
+        assertTrue(items.get(0).eligibleForPhysicalPriceDisplay(), "notForSale is online-only");
+        assertTrue(items.get(1).eligibleForPhysicalPriceDisplay(), "missing online flag does not block physical price");
     }
 
     @Test
