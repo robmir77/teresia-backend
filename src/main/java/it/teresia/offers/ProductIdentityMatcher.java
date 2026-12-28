@@ -70,12 +70,12 @@ public final class ProductIdentityMatcher {
             return new MatchResult(MatchType.CONFLICT, "Marche differenti");
         }
 
-        NormalizedQuantity leftQuantity = normalizeQuantity(left.quantity(), left.unit());
-        NormalizedQuantity rightQuantity = normalizeQuantity(right.quantity(), right.unit());
+        NormalizedQuantity leftQuantity = normalizeQuantity(left.quantity(), left.packageUnit());
+        NormalizedQuantity rightQuantity = normalizeQuantity(right.quantity(), right.packageUnit());
         if (leftQuantity == null || rightQuantity == null) {
             return new MatchResult(MatchType.INSUFFICIENT_DATA, "Formato o quantità non normalizzabili");
         }
-        if (!leftQuantity.unit().equals(rightQuantity.unit())
+        if (!leftQuantity.packageUnit().equals(rightQuantity.packageUnit())
                 || leftQuantity.amount().compareTo(rightQuantity.amount()) != 0) {
             return new MatchResult(MatchType.CONFLICT, "Formato o quantità differenti");
         }
