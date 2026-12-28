@@ -43,7 +43,7 @@ class OfferSourceAdapterTest {
     void acceptsValidNormalizedOffer() {
         assertDoesNotThrow(() -> new OfferSourceAdapter.Offer(
                 "offer-1", "retailer-a", "store-1", "Latte", "Brand", "8001234567890",
-                new BigDecimal("1.49"), "EUR", new BigDecimal("0.149"), "100ml",
+                new BigDecimal("1.49"), "EUR", new BigDecimal("0.149"), "100ml", null, null,
                 Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-31T23:59:59Z"),
                 true, "Con carta fedeltà", "https://example.invalid/offer"));
     }
@@ -52,7 +52,7 @@ class OfferSourceAdapterTest {
     void rejectsNegativePriceInvalidCurrencyAndMalformedEan() {
         assertThrows(IllegalArgumentException.class, () -> new OfferSourceAdapter.Offer(
                 "offer-1", "retailer-a", "store-1", "Latte", null, "8001234567890",
-                new BigDecimal("-0.01"), "EUR", null, null, null, null,
+                new BigDecimal("-0.01"), "EUR", null, null, null, null, null, null,
                 false, null, null));
         assertThrows(IllegalArgumentException.class, () -> new OfferSourceAdapter.Offer(
                 "offer-1", "retailer-a", "store-1", "Latte", null, "8001234567890",
@@ -68,9 +68,41 @@ class OfferSourceAdapterTest {
     void rejectsInvertedValidityWindow() {
         assertThrows(IllegalArgumentException.class, () -> new OfferSourceAdapter.Offer(
                 "offer-1", "retailer-a", "store-1", "Latte", null, null,
-                new BigDecimal("1.49"), "EUR", null, null,
+                new BigDecimal("1.49"), "EUR", null, null, null, null,
                 Instant.parse("2026-12-31T00:00:00Z"), Instant.parse("2026-12-01T00:00:00Z"),
                 false, null, null));
+    }
+
+
+    @Test
+    void calculatesComparableUnitPriceFromPackageQuantityOrExplicitQuote() {
+        var packageOffer = new OfferSourceAdapter.Offer(
+                "offer-package", "retailer-a", "store-1", "Pasta", null, null,
+                new BigDecimal("2.00"), "EUR", null, null, new BigDecimal("500"), "g",
+                null, null, false, null, null);
+        var quotedOffer = new OfferSourceAdapter.Offer(
+                "offer-quoted", "retailer-a", "store-1", "Latte", null, null,
+                new BigDecimal("1.49"), "EUR", new BigDecimal("0.149"), "100ml",
+                null, null, null, null, false, null, null);
+
+        assertEquals(0, new BigDecimal("4.00").compareTo(
+                packageOffer.normalizedUnitPrice().orElseThrow().amountPerReferenceUnit()));
+        assertEquals("kg", packageOffer.normalizedUnitPrice().orElseThrow().referenceUnit());
+        assertEquals(0, new BigDecimal("1.49").compareTo(
+                quotedOffer.normalizedUnitPrice().orElseThrow().amountPerReferenceUnit()));
+        assertEquals("l", quotedOffer.normalizedUnitPrice().orElseThrow().referenceUnit());
+    }
+
+    @Test
+    void rejectsIncompleteOrNonPositivePackageQuantity() {
+        assertThrows(IllegalArgumentException.class, () -> new OfferSourceAdapter.Offer(
+                "offer-1", "retailer-a", "store-1", "Latte", null, null,
+                new BigDecimal("1.49"), "EUR", null, null, new BigDecimal("500"), null,
+                null, null, false, null, null));
+        assertThrows(IllegalArgumentException.class, () -> new OfferSourceAdapter.Offer(
+                "offer-1", "retailer-a", "store-1", "Latte", null, null,
+                new BigDecimal("1.49"), "EUR", null, null, BigDecimal.ZERO, "g",
+                null, null, false, null, null));
     }
 
 }
