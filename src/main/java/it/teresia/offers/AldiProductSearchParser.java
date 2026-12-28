@@ -55,7 +55,8 @@ public final class AldiProductSearchParser {
                         sellingSize == null ? null : sellingSize.quantity(),
                         sellingSize == null ? null : sellingSize.unit(),
                         previousPrice,
-                        bool(product, "notForSale", true),
+                        bool(product, "notForSale", false),
+                        product.has("notForSale") && !product.get("notForSale").isNull(),
                         bool(product, "discontinued", false),
                         bool(product, "isAbstract", false),
                         text(product, "notForSaleReason"),
@@ -119,7 +120,7 @@ public final class AldiProductSearchParser {
     public record Listing(String sku, String name, String brand, BigDecimal amount,
                           String currency, BigDecimal unitAmount, String unit,
                           BigDecimal packageQuantity, String packageUnit,
-                          BigDecimal previousPrice, boolean notForSale,
+                          BigDecimal previousPrice, boolean notForSale, boolean notForSaleKnown,
                           boolean discontinued, boolean abstractProduct,
                           String notForSaleReason, String onSaleDate, String sourceUrl) {
         /** notForSale is an online-channel restriction; it does not prove physical-store unavailability. */
