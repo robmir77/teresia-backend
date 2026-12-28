@@ -13,8 +13,8 @@ class ProductIdentityMatcherTest {
     @Test
     void identicalGtinIsAnExactMatch() {
         var result = ProductIdentityMatcher.compare(
-                product("8001234567890", "Latte intero", "Marca A", "1", "l"),
-                product("8001234567890", "Latte UHT 1 litro", "Marca B", "1", "l"));
+                product("8001234567897", "Latte intero", "Marca A", "1", "l"),
+                product("8001234567897", "Latte UHT 1 litro", "Marca B", "1", "l"));
 
         assertEquals(ProductIdentityMatcher.MatchType.EXACT_GTIN, result.type());
         assertTrue(result.matched());
@@ -23,8 +23,8 @@ class ProductIdentityMatcherTest {
     @Test
     void conflictingGtinNeverFallsBackToTextAttributes() {
         var result = ProductIdentityMatcher.compare(
-                product("8001234567890", "Latte intero", "Marca A", "1", "l"),
-                product("8001234567891", "Latte intero", "Marca A", "1", "l"));
+                product("8001234567897", "Latte intero", "Marca A", "1", "l"),
+                product("8001234567880", "Latte intero", "Marca A", "1", "l"));
 
         assertEquals(ProductIdentityMatcher.MatchType.CONFLICT, result.type());
         assertFalse(result.matched());
@@ -61,6 +61,15 @@ class ProductIdentityMatcherTest {
 
         assertEquals(ProductIdentityMatcher.MatchType.INSUFFICIENT_DATA, result.type());
         assertFalse(result.matched());
+    }
+
+    @Test
+    void invalidGtinCheckDigitIsRejectedRatherThanIgnored() {
+        var result = ProductIdentityMatcher.compare(
+                product("8001234567890", "Latte intero", "Marca A", "1", "l"),
+                product(null, "Latte intero", "Marca A", "1", "l"));
+
+        assertEquals(ProductIdentityMatcher.MatchType.INVALID_DATA, result.type());
     }
 
     @Test

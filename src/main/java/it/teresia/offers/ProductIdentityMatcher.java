@@ -87,8 +87,19 @@ public final class ProductIdentityMatcher {
     private static String normalizeGtin(String value) {
         if (!hasText(value)) return null;
         String digits = value.replaceAll("[\\s-]", "");
-        if (!digits.matches("\\d{8}|\\d{12,14}")) return null;
+        if (!digits.matches("\\d{8}|\\d{12,14}") || !hasValidCheckDigit(digits)) return null;
         return digits;
+    }
+
+    private static boolean hasValidCheckDigit(String digits) {
+        int sum = 0;
+        int weight = 3;
+        for (int index = digits.length() - 2; index >= 0; index--) {
+            sum += Character.digit(digits.charAt(index), 10) * weight;
+            weight = 4 - weight;
+        }
+        int expected = (10 - (sum % 10)) % 10;
+        return expected == Character.digit(digits.charAt(digits.length() - 1), 10);
     }
 
     private static String normalizeText(String value) {
