@@ -53,7 +53,7 @@ class OfferMapSearchServiceTest {
         assertEquals(List.of("Promozione valida fino a esaurimento scorte"), cheapestUnit.validity().conditions());
         assertEquals("licensed-source", cheapestUnit.source().id());
         assertEquals(CHECKED_AT, cheapestUnit.checkedAt());
-        assertEquals("comparable", cheapestUnit.comparisonStatus());
+        assertEquals("conditional", cheapestUnit.comparisonStatus());
     }
 
     @Test
