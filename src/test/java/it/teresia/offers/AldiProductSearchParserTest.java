@@ -32,8 +32,7 @@ class AldiProductSearchParserTest {
         assertEquals("200", item.packageQuantity().toPlainString());
         assertEquals("ml", item.packageUnit());
         assertEquals("0.79", item.previousPrice().toPlainString());
-        assertNull(item.sku().matches("[0-9]{8}|[0-9]{12,14}") ? item.sku() : null,
-                "SKU must not be promoted to a GTIN field");
+        assertEquals("000000000000531446", item.sku(), "The retailer SKU is retained only as a source identifier");
         assertTrue(item.sellable());
     }
 
