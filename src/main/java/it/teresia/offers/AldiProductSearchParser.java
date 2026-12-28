@@ -129,7 +129,7 @@ public final class AldiProductSearchParser {
         }
 
         public boolean onlinePurchasable() {
-            return !notForSale && !discontinued && !abstractProduct;
+            return notForSaleKnown && !notForSale && !discontinued && !abstractProduct;
         }
     }
 
